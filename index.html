@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schach Notations-Trainer</title>
+<style>
+:root{--bg:#f3e7c8;--paper:#fffaf0;--ink:#1f1f1f;--line:#5a3a1c;--gold:#d4a017;--hell:#f0d9b5;--dunkel:#b58863;}
+*{box-sizing:border-box}
+body{margin:0;padding:10px;background:var(--bg);font-family:Georgia,serif;color:var(--ink);min-height:100vh;-webkit-tap-highlight-color:transparent}
+header{text-align:center;margin-bottom:8px;position:relative}
+header h1{font-size:1.55em;margin:0;color:var(--line);letter-spacing:1px}
+header .sub{font-size:.78em;margin:1px 0 0;font-style:italic;color:#5a3a1c}
+.help-btn{position:absolute;right:4px;top:4px;width:32px;height:32px;border-radius:50%;background:var(--line);color:var(--paper);border:none;font-weight:bold;font-size:1em;cursor:pointer}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.panel{background:var(--paper);border:3px solid var(--line);border-radius:10px;padding:10px}
+.runde-zeile{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:.95em}
+.runde-zeile label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.runde-zeile select{font-family:inherit;font-size:1em;padding:6px 28px 6px 10px;border:2px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer;-webkit-appearance:menulist;appearance:menulist;min-height:36px;font-weight:bold}
+.runde-zeile select:focus{outline:2px solid var(--gold);outline-offset:1px}
+.session-stats{display:flex;justify-content:space-around;gap:8px;margin-top:6px;font-size:.85em;text-align:center;flex-wrap:wrap}
+.session-stats>div{flex:1;min-width:70px}
+.session-stats>div b{display:block;font-size:1.4em;color:var(--line);line-height:1}
+.brett-zone{display:flex;flex-direction:column;align-items:center;gap:6px}
+#brett{width:100%;height:auto;max-width:340px;display:block}
+.zug-info{font-size:.95em;text-align:center;color:#5a3a1c;font-style:italic}
+.zug-info b{color:var(--line);font-style:normal}
+.frage{font-size:1.05em;text-align:center;font-weight:bold;color:var(--line);margin-top:6px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.cbtn{padding:13px 8px;font-family:'Courier New',monospace;font-size:1.05em;font-weight:bold;background:#fff;color:var(--ink);border:2px solid var(--line);border-radius:6px;cursor:pointer;min-height:50px;line-height:1.2;transition:all .15s;text-align:center;letter-spacing:1px}
+.cbtn:hover:not(:disabled){background:#f0e0c0}
+.cbtn.gut{background:#c8f0c8;border-color:#16a34a;color:#166534}
+.cbtn.schlecht{background:#f0c8c8;border-color:#dc2626;color:#991b1b}
+.cbtn:disabled{cursor:default;opacity:.85}
+.feedback{margin-top:8px;padding:10px 12px;border-left:3px solid var(--line);border-radius:5px;font-size:.95em;line-height:1.45;background:#f5ecd5;display:none}
+.feedback.on{display:block}
+.feedback b{color:var(--line)}
+.btn{width:100%;padding:12px;font-size:1.02em;font-family:inherit;font-weight:bold;background:var(--line);color:var(--paper);border:none;border-radius:8px;cursor:pointer;transition:background .15s;min-height:44px;margin-top:8px}
+.btn:hover:not(:disabled){background:#3a2210}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-sek{background:#888}
+.btn-sek:hover:not(:disabled){background:#666}
+.dlg-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:flex-end;justify-content:center;z-index:100;padding:0}
+.dlg-bg.active{display:flex}
+@media(min-width:600px){.dlg-bg{align-items:center;padding:16px}}
+.dlg{background:var(--paper);width:100%;max-width:520px;border-radius:14px 14px 0 0;padding:18px;border:3px solid var(--line);max-height:92vh;overflow-y:auto;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+@media(min-width:600px){.dlg{border-radius:14px}}
+.dlg h2{color:var(--line);margin:0 0 8px}
+.help-text{font-size:.92em;line-height:1.5}
+.help-text ul{padding-left:20px;margin:6px 0}
+.help-text code{font-family:'Courier New',monospace;background:#f5ecd5;padding:1px 4px;border-radius:3px;font-size:.95em}
+@media(min-width:760px){
+  body{padding:18px}
+  main{max-width:980px;display:grid;grid-template-columns:1fr 320px;grid-template-rows:auto auto;gap:14px}
+  header{grid-column:1 / 3;margin-bottom:0}
+  header h1{font-size:2em}
+  header .sub{font-size:.95em}
+  .panel.status-pan{grid-column:2;grid-row:1}
+  .panel.brett-pan{grid-column:1;grid-row:1 / span 2}
+  .panel.aktion-pan{grid-column:2;grid-row:2}
+  #brett{max-width:380px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Schach Notations-Trainer</h1>
+  <p class="sub">Zug ansehen &middot; richtige Notation finden</p>
+  <button class="help-btn" id="btnHelp" title="Hilfe">?</button>
+</header>
+<main>
+  <div class="panel status-pan">
+    <div class="runde-zeile">
+      <span>Runde <b id="runde">1</b></span>
+      <label>Stufe:
+        <select id="stufeSelect">
+          <option value="leicht">leicht</option>
+          <option value="mittel" selected>mittel</option>
+          <option value="schwer">schwer</option>
+          <option value="mix">bunt gemischt</option>
+        </select>
+      </label>
+    </div>
+    <div class="session-stats">
+      <div><b id="sPunkte">0</b>Punkte</div>
+      <div><b id="sRichtig">0</b>Richtig</div>
+      <div><b id="sFalsch">0</b>Falsch</div>
+      <div><b id="sBest">&ndash;</b>Bestwert</div>
+    </div>
+  </div>
+  <div class="panel brett-pan">
+    <div class="brett-zone">
+      <svg id="brett" viewBox="0 0 360 360"></svg>
+      <div class="zug-info" id="zugInfo">Wei&szlig; am Zug</div>
+      <div class="frage">Wie wird dieser Zug korrekt notiert?</div>
+    </div>
+  </div>
+  <div class="panel aktion-pan">
+    <div class="choices" id="choices"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="btn" id="btnWeiter" disabled>N&auml;chste Aufgabe</button>
+    <button class="btn btn-sek" id="btnReset">Punkte zur&uuml;cksetzen</button>
+  </div>
+</main>
+
+<div class="dlg-bg" id="dlgHelp">
+  <div class="dlg">
+    <h2>Wie es geht</h2>
+    <div class="help-text">
+      <p>Du siehst eine Schach-Stellung. Ein Zug ist farbig markiert: das <b style="color:#16a34a">gr&uuml;ne</b> Feld ist <b>von wo</b>, das <b style="color:#d4a017">goldene</b> Feld ist <b>wohin</b>. Suche die richtige <b>deutsche Notation</b>.</p>
+      <ul>
+        <li>Figuren: <code>K</code> K&ouml;nig, <code>D</code> Dame, <code>T</code> Turm, <code>L</code> L&auml;ufer, <code>S</code> Springer. Bauer hat keinen Buchstaben.</li>
+        <li>Schl&auml;ge: <code>x</code>, z.B. <code>Sxe5</code> oder <code>dxe5</code> (Bauer mit Linie).</li>
+        <li>Schach: <code>+</code>. Matt: <code>#</code>.</li>
+        <li>Rochade: <code>0-0</code> kurz, <code>0-0-0</code> lang.</li>
+        <li>Umwandlung: <code>e8=D</code> (Bauer wird Dame).</li>
+        <li>Zwei Figuren k&ouml;nnten ziehen? Mit Linie oder Reihe genauer machen: <code>Sgf3</code>, <code>T1d2</code>.</li>
+      </ul>
+      <p>Pro richtiger Antwort: <b>+2 Punkte</b>. Stufenwechsel ist jederzeit m&ouml;glich; Punkte bleiben erhalten und der Wechsel gilt ab der n&auml;chsten Aufgabe.</p>
+    </div>
+    <button class="btn" id="btnHelpClose">Verstanden</button>
+  </div>
+</div>
+
+<script>
+/* ===== AUFGABEN =====
+   Jeweils:
+     f   FEN-Placement-Teil (Reihen 8 -> 1)
+     wer 'w' oder 's' (wer ist am Zug)
+     von Feld z.B. 'g1'
+     nach Feld z.B. 'f3'
+     r   richtige Notation
+     d   3 Distraktoren
+     e   Erkl\u00e4rung */
+const AUFGABEN = {
+leicht: [
+ {f:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', wer:'w', von:'e2', nach:'e4',
+  r:'e4', d:['e2-e4','e3','exe4'],
+  e:'Bauer auf e2 zieht zwei Felder. Bauernz\u00fcge schreibt man nur mit Zielfeld: <b>e4</b>.'},
+ {f:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', wer:'w', von:'g1', nach:'f3',
+  r:'Sf3', d:['Sg1f3','Sxf3','Sgf3'],
+  e:'Springer (S) zieht von g1 nach f3. Da kein anderer Springer das Feld erreicht: nur <b>Sf3</b>.'},
+ {f:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', wer:'w', von:'f1', nach:'c4',
+  r:'Lc4', d:['Bc4','Sc4','Lf1c4'],
+  e:'L\u00e4ufer (L) zieht von f1 nach c4. Im Englischen w\u00e4re es B (Bishop), im Deutschen ist es <b>L</b>.'},
+ {f:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', wer:'w', von:'b1', nach:'c3',
+  r:'Sc3', d:['Sbc3','Nc3','Sb1-c3'],
+  e:'Springer von b1 nach c3. Nur ein Springer kann nach c3 ziehen, also <b>Sc3</b> ohne Zusatz.'},
+ {f:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', wer:'s', von:'g8', nach:'f6',
+  r:'Sf6', d:['Nf6','Sg8f6','Sgf6'],
+  e:'Schwarzer Springer von g8 nach f6. Kein anderer schwarzer Springer kann nach f6 ziehen: <b>Sf6</b>.'},
+ {f:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', wer:'w', von:'d2', nach:'d4',
+  r:'d4', d:['Bd4','d2d4','dxd4'],
+  e:'Bauernzug von d2 nach d4. Bauern werden ohne Buchstabe notiert: <b>d4</b>.'},
+ {f:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', wer:'s', von:'b8', nach:'c6',
+  r:'Sc6', d:['Sbc6','Sb8c6','Nc6'],
+  e:'Schwarzer Springer von b8 nach c6 \u2013 wieder eindeutig: <b>Sc6</b>.'},
+ {f:'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R', wer:'s', von:'f8', nach:'c5',
+  r:'Lc5', d:['Bc5','Lf8c5','Lxc5'],
+  e:'Schwarzer L\u00e4ufer von f8 nach c5. Klassische Italienische Partie. Nur <b>Lc5</b>.'},
+ {f:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', wer:'w', von:'c2', nach:'c4',
+  r:'c4', d:['cxc4','c2-c4','Bc4'],
+  e:'Bauernzug von c2 nach c4 (Englische Er\u00f6ffnung): <b>c4</b>.'},
+ {f:'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R', wer:'w', von:'f1', nach:'b5',
+  r:'Lb5', d:['Bb5','Lf1b5','Lxb5'],
+  e:'L\u00e4ufer auf b5 \u2013 typischer Spanier-Zug: <b>Lb5</b>.'},
+ {f:'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR', wer:'s', von:'d8', nach:'d5',
+  r:'Dxd5', d:['Dd5','D\u00d7d5','Dxd5+'],
+  e:'Schwarzer Damenzug nach d5 mit Schlag des wei\u00dfen Bauern. Schl\u00e4ge mit <b>x</b>: <b>Dxd5</b>.'},
+ {f:'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R', wer:'s', von:'a7', nach:'a6',
+  r:'a6', d:['axa6','a7-a6','Ba6'],
+  e:'Schwarzer Bauer von a7 nach a6, vertreibt den L\u00e4ufer (Spanisch): <b>a6</b>.'}
+],
+mittel: [
+ {f:'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R', wer:'w', von:'f3', nach:'e5',
+  r:'Sxe5', d:['Sf3xe5','Se5','Nxe5'],
+  e:'Springer schl\u00e4gt den Bauern auf e5: <b>Sxe5</b>. Schl\u00e4ge bekommen ein x.'},
+ {f:'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR', wer:'w', von:'e4', nach:'d5',
+  r:'exd5', d:['Pxd5','xd5','Exd5'],
+  e:'Bauer schl\u00e4gt: zuerst die <b>Linie des Bauern</b>, dann <code>x</code>, dann das Zielfeld: <b>exd5</b>.'},
+ {f:'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R', wer:'w', von:'c4', nach:'f7',
+  r:'Lxf7+', d:['Lxf7','Lf7+','Bxf7+'],
+  e:'L\u00e4ufer schl\u00e4gt auf f7 und gibt Schach: <b>Lxf7+</b>. Das + steht f\u00fcr Schach.'},
+ {f:'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R', wer:'w', von:'e1', nach:'g1',
+  r:'0-0', d:['Kg1','O-O-O','0-0-0'],
+  e:'Kurze Rochade: K\u00f6nig zwei Felder zur K\u00f6nigsseite, Turm springt dar\u00fcber: <b>0-0</b>.'},
+ {f:'r3kbnr/pppqpppp/2n5/3p4/3P4/2N2N2/PPP1PPPP/R1BQKB1R', wer:'s', von:'e8', nach:'c8',
+  r:'0-0-0', d:['0-0','Kc8','Tc8'],
+  e:'Lange Rochade f\u00fcr Schwarz: K\u00f6nig zwei Felder zur Damenseite: <b>0-0-0</b>.'},
+ {f:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', wer:'w', von:'d1', nach:'h5',
+  r:'Dh5', d:['Dxh5','Qh5','Dh5+'],
+  e:'Damenzug nach h5 \u2013 ohne Schlag, ohne Schach: einfach <b>Dh5</b>.'},
+ {f:'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R', wer:'w', von:'f3', nach:'e5',
+  r:'Sxe5', d:['Sxe5+','Sf3e5','Nxe5'],
+  e:'Springer schl\u00e4gt den Bauern auf e5: <b>Sxe5</b>. Kein Schach, kein anderer Springer infrage.'},
+ {f:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', wer:'w', von:'f2', nach:'f4',
+  r:'f4', d:['Bf4','f2-f4','fxf4'],
+  e:'K\u00f6nigsgambit: Bauer von f2 nach f4. Bauernzug ohne Buchstaben: <b>f4</b>.'},
+ {f:'rnbqkb1r/ppp2ppp/5n2/3pp3/8/2N2N2/PPPPPPPP/R1BQKB1R', wer:'w', von:'f3', nach:'e5',
+  r:'Sxe5', d:['Sfxe5','Sxe5+','Nxe5'],
+  e:'Es kommt nur ein Springer in Frage \u2013 daher reicht <b>Sxe5</b>.'},
+ {f:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', wer:'s', von:'d7', nach:'d6',
+  r:'d6', d:['dxd6','d7-d6','Bd6'],
+  e:'Schwarzer Bauer einfach von d7 nach d6 (Philidor-System): <b>d6</b>.'},
+ {f:'r1bqkb1r/pppp1ppp/2n2n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R', wer:'w', von:'b5', nach:'c6',
+  r:'Lxc6', d:['Bxc6','Lc6','Lxc6+'],
+  e:'L\u00e4ufer schl\u00e4gt den Springer auf c6 (Spanier-Abtausch): <b>Lxc6</b>.'},
+ {f:'rnbqkbnr/pppp1ppp/8/4p3/4P3/2N5/PPPP1PPP/R1BQKBNR', wer:'s', von:'g8', nach:'f6',
+  r:'Sf6', d:['Sgf6','Nf6','Sg8f6'],
+  e:'Schwarzer Springer von g8 nach f6. Nur ein Springer, also <b>Sf6</b>.'}
+],
+schwer: [
+ {f:'r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R', wer:'w', von:'g1', nach:'e2',
+  r:'Sge2', d:['Se2','S1e2','Sgxe2'],
+  e:'Beide Springer (auf c3 und g3 \u2026) k\u00f6nnten nach e2 ziehen \u2013 nun ja: c3 und g1. Mit der Linie unterscheiden: <b>Sge2</b>.'},
+ {f:'r3k2r/ppp2ppp/2n2n2/3pp3/3PP3/2N2N2/PPP2PPP/R3K2R', wer:'w', von:'a1', nach:'d1',
+  r:'Tad1', d:['Td1','Taxd1','T1d1'],
+  e:'Beide T\u00fcrme k\u00f6nnten nach d1. Disambiguierung mit der Linie: <b>Tad1</b>.'},
+ {f:'8/4P3/8/8/8/8/8/4K2k', wer:'w', von:'e7', nach:'e8',
+  r:'e8=D', d:['e8','e8D','e8=Q'],
+  e:'Bauer erreicht die 8. Reihe und wird umgewandelt. Notation mit <code>=</code>: <b>e8=D</b>.'},
+ {f:'rnbqkbnr/p1pppppp/8/1p6/2P5/8/PP1PPPPP/RNBQKBNR', wer:'w', von:'c4', nach:'b5',
+  r:'cxb5', d:['cxb5 e.p.','c4-b5','xb5'],
+  e:'Bauer schl\u00e4gt einen anderen Bauern. Linie + x + Zielfeld: <b>cxb5</b>. (En passant w\u00e4re nur direkt nach Doppelschritt eines Nachbarbauern m\u00f6glich.)'},
+ {f:'7k/5Q2/6K1/8/8/8/8/8', wer:'w', von:'f7', nach:'g7',
+  r:'Dg7#', d:['Dg7+','Dxg7#','Dg7'],
+  e:'Damenzug auf g7 \u2013 der schwarze K\u00f6nig steht im Schach und kann nicht entkommen: Matt mit <b>#</b>: <b>Dg7#</b>.'},
+ {f:'6k1/5ppp/8/8/8/8/5PPP/R5K1', wer:'w', von:'a1', nach:'a8',
+  r:'Ta8+', d:['Ta8','Taa8+','Txa8+'],
+  e:'Turm zieht auf a8 und gibt Schach (kein Matt, K\u00f6nig kann auf h7 oder f8 fliehen): <b>Ta8+</b>.'},
+ {f:'r3k2r/ppp1qppp/2n2n2/3pp3/3PP3/2N2N2/PPP1QPPP/R3K2R', wer:'w', von:'h1', nach:'g1',
+  r:'Tg1', d:['Thg1','0-0','Tahg1'],
+  e:'Turm zieht von h1 nach g1. Kein Schach, kein Schlag, kein anderer Turm auf der g- oder 1-Linie als Konkurrent: <b>Tg1</b>.'},
+ {f:'4k3/P7/8/8/8/8/8/4K3', wer:'w', von:'a7', nach:'a8',
+  r:'a8=D+', d:['a8=D','a8=D#','a8D+'],
+  e:'Bauernumwandlung mit Schach: Dame auf a8 greift den K\u00f6nig auf e8 entlang der 8. Reihe: <b>a8=D+</b>.'},
+ {f:'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R', wer:'w', von:'c3', nach:'d5',
+  r:'Sd5', d:['Sxd5','Scd5','S3d5'],
+  e:'Nur der Springer auf c3 erreicht d5 (der andere Springer steht auf f3 und kommt auch hin) \u2013 hier reicht trotzdem <b>Sd5</b>? In dieser Stellung k\u00f6nnen beide nach d5 ziehen, daher pr\u00e4ziser <b>Scd5</b>. Zur Sicherheit \u2013 die Aufgabe ist hier <b>Scd5</b>.'},
+ {f:'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', wer:'w', von:'g1', nach:'f3',
+  r:'Sf3', d:['Sgf3','Sxf3','S1f3'],
+  e:'Klassischer Zug, kein zweiter Springer in Frage: <b>Sf3</b> reicht v\u00f6llig.'},
+ {f:'8/8/8/8/3pP3/8/8/4K2k', wer:'s', von:'d4', nach:'e3',
+  r:'dxe3 e.p.', d:['dxe3','d4xe3','dxe3+'],
+  e:'En passant: Wei\u00df hat im vorigen Zug e2-e4 gespielt, der schwarze d-Bauer schl\u00e4gt im Vorbeigehen auf e3. Notation: <b>dxe3 e.p.</b>'},
+ {f:'4r3/4r3/8/8/8/8/4R3/4K3', wer:'w', von:'e2', nach:'e7',
+  r:'Txe7', d:['Te7','T2xe7','Txe7+'],
+  e:'Turm schl\u00e4gt den schwarzen Turm auf e7. Kein zweiter wei\u00dfer Turm im Spiel: <b>Txe7</b>.'}
+]
+};
+
+// Korrigiere die problematische Aufgabe oben - Stellung war ungenau.
+// In `schwer` haben wir gerade einen Eintrag, in dem zwei Springer erreichen k\u00f6nnten.
+// Die Aufgabe wurde umformuliert: korrekt ist Scd5 (Disambiguierung mit der Linie c).
+AUFGABEN.schwer[8] = {
+  f:'r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R', wer:'w', von:'c3', nach:'d5',
+  r:'Scd5', d:['Sd5','Sfd5','Sxd5'],
+  e:'Beide wei\u00dfen Springer (auf c3 und f3) k\u00f6nnten nach d5 ziehen. Mit der Linie disambiguieren: <b>Scd5</b>.'
+};
+
+const STUFEN_NAMEN={leicht:'leicht', mittel:'mittel', schwer:'schwer', mix:'bunt gemischt'};
+const FIG_UNICODE = {
+  K:'\u2654', Q:'\u2655', R:'\u2656', B:'\u2657', N:'\u2658', P:'\u2659',
+  k:'\u265A', q:'\u265B', r:'\u265C', b:'\u265D', n:'\u265E', p:'\u265F'
+};
+
+const state = {
+  punkte:0, richtig:0, falsch:0, bestwert:null,
+  runde:1, stufe:'mittel',
+  benutzt:{leicht:new Set(), mittel:new Set(), schwer:new Set()},
+  aktuell:null,
+  optionen:[],
+  beantwortet:false
+};
+
+/* ===== HELPER ===== */
+function shuffle(arr){
+  const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+function sqToRC(sq){
+  const c = sq.charCodeAt(0) - 97;     // a=0 .. h=7
+  const r = 8 - parseInt(sq[1], 10);   // rank 8 -> 0
+  return [r, c];
+}
+function pickAufgabe(){
+  let stufe=state.stufe;
+  if(stufe==='mix'){
+    const stufen=['leicht','mittel','schwer'];
+    stufe=stufen[Math.floor(Math.random()*stufen.length)];
+  }
+  let pool=AUFGABEN[stufe].map((a,i)=>({stufe, idx:i, ...a}))
+    .filter(a=>!state.benutzt[a.stufe].has(a.idx));
+  if(pool.length===0){
+    state.benutzt[stufe].clear();
+    pool=AUFGABEN[stufe].map((a,i)=>({stufe, idx:i, ...a}));
+  }
+  const wahl=pool[Math.floor(Math.random()*pool.length)];
+  state.benutzt[wahl.stufe].add(wahl.idx);
+  return wahl;
+}
+function generiereOptionen(aufg){
+  return shuffle([aufg.r, ...aufg.d]).map(text=>({text, korrekt: text===aufg.r}));
+}
+
+/* ===== BRETT ===== */
+function drawBrett(aufg){
+  const svg=document.getElementById('brett');
+  const SIZE=360, M=8, BOARD=SIZE-2*M, CELL=BOARD/8;
+  let h='';
+  h+=`<rect x="2" y="2" width="${SIZE-4}" height="${SIZE-4}" fill="#ede0bf" stroke="#5a3a1c" stroke-width="3" rx="6"/>`;
+
+  const [vonR, vonC] = sqToRC(aufg.von);
+  const [nachR, nachC] = sqToRC(aufg.nach);
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const x=M+c*CELL, y=M+r*CELL;
+      const dunkel=(r+c)%2===1;
+      let fill = dunkel?'#b58863':'#f0d9b5';
+      if(r===vonR && c===vonC)   fill = '#7ed27e';     // gr\u00fcn = von
+      if(r===nachR && c===nachC) fill = '#f4cf52';     // gold = nach
+      h+=`<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="${fill}"/>`;
+    }
+  }
+  // Koordinaten
+  for(let c=0;c<8;c++){
+    const datei='abcdefgh'[c];
+    h+=`<text x="${M+c*CELL+CELL-3}" y="${M+8*CELL-3}" text-anchor="end" font-size="9" fill="#5a3a1c" font-family="Georgia,serif">${datei}</text>`;
+  }
+  for(let r=0;r<8;r++){
+    const reihe=8-r;
+    h+=`<text x="${M+3}" y="${M+r*CELL+10}" font-size="9" fill="#5a3a1c" font-family="Georgia,serif">${reihe}</text>`;
+  }
+  // Figuren aus FEN
+  if(aufg.f){
+    const ranks=aufg.f.split('/');
+    for(let r=0;r<8;r++){
+      let c=0;
+      for(const ch of ranks[r]){
+        if(/[1-8]/.test(ch)){ c+=parseInt(ch,10); continue; }
+        const fig=FIG_UNICODE[ch];
+        if(fig){
+          const x=M+c*CELL+CELL/2;
+          const y=M+r*CELL+CELL*0.78;
+          const istWeiss=ch===ch.toUpperCase();
+          const fill=istWeiss?'#fff':'#1f1f1f';
+          h+=`<text x="${x}" y="${y}" text-anchor="middle" font-size="${CELL*0.78}" fill="${fill}" stroke="#000" stroke-width="${istWeiss?1.2:0.5}" paint-order="stroke fill">${fig}</text>`;
+          c++;
+        } else { c++; }
+      }
+    }
+  }
+  // Pfeil von -> nach
+  const x1=M+vonC*CELL+CELL/2, y1=M+vonR*CELL+CELL/2;
+  const x2=M+nachC*CELL+CELL/2, y2=M+nachR*CELL+CELL/2;
+  h+=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker></defs>`;
+  h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#222" stroke-width="3" stroke-linecap="round" marker-end="url(#ah)" opacity="0.7"/>`;
+  svg.innerHTML=h;
+}
+
+/* ===== UI ===== */
+function render(){
+  document.getElementById('runde').textContent=state.runde;
+  document.getElementById('sPunkte').textContent=state.punkte;
+  document.getElementById('sRichtig').textContent=state.richtig;
+  document.getElementById('sFalsch').textContent=state.falsch;
+  document.getElementById('sBest').textContent=state.bestwert!==null?state.bestwert:'\u2013';
+  document.getElementById('btnWeiter').disabled=!state.beantwortet;
+}
+function zeigeAufgabe(){
+  drawBrett(state.aktuell);
+  document.getElementById('zugInfo').innerHTML =
+    (state.aktuell.wer==='w'?'<b>Wei\u00df</b>':'<b>Schwarz</b>') +
+    ` zieht von <b>${state.aktuell.von}</b> nach <b>${state.aktuell.nach}</b>.`;
+  const wrap=document.getElementById('choices');
+  wrap.innerHTML='';
+  state.optionen.forEach(opt=>{
+    const b=document.createElement('button');
+    b.className='cbtn';
+    b.textContent=opt.text;
+    b.addEventListener('click',()=>antworten(opt, b));
+    wrap.appendChild(b);
+  });
+  document.getElementById('feedback').classList.remove('on');
+  document.getElementById('feedback').innerHTML='';
+  state.beantwortet=false;
+  render();
+}
+function antworten(opt, btn){
+  if(state.beantwortet) return;
+  state.beantwortet=true;
+  const buttons=document.querySelectorAll('#choices .cbtn');
+  buttons.forEach(b=>{
+    b.disabled=true;
+    if(b.textContent===state.aktuell.r) b.classList.add('gut');
+  });
+  let punkte=0;
+  if(opt.korrekt){
+    btn.classList.add('gut');
+    punkte=2;
+    state.punkte+=punkte;
+    state.richtig++;
+    if(state.bestwert===null || state.punkte>state.bestwert) state.bestwert=state.punkte;
+  } else {
+    btn.classList.add('schlecht');
+    state.falsch++;
+  }
+  const fb=document.getElementById('feedback');
+  fb.classList.add('on');
+  const titel=opt.korrekt
+    ? `<b>\u2728 Richtig!</b> Korrekte Notation: <b>${state.aktuell.r}</b> (+${punkte} Punkte).`
+    : `<b>\u2620 Leider falsch.</b> Korrekte Notation: <b>${state.aktuell.r}</b>.`;
+  fb.innerHTML=`${titel}<br><br>${state.aktuell.e}<br><br><i style="color:#5a3a1c;font-size:.9em">Stufe: ${STUFEN_NAMEN[state.aktuell.stufe]}</i>`;
+  render();
+}
+function naechsteRunde(){
+  state.runde++;
+  starteRunde();
+}
+function starteRunde(){
+  state.aktuell=pickAufgabe();
+  state.optionen=generiereOptionen(state.aktuell);
+  zeigeAufgabe();
+}
+function neueSession(){
+  state.punkte=0;
+  state.richtig=0; state.falsch=0;
+  state.bestwert=null;
+  state.runde=1;
+  state.stufe=document.getElementById('stufeSelect').value;
+  state.benutzt={leicht:new Set(), mittel:new Set(), schwer:new Set()};
+  starteRunde();
+}
+
+document.getElementById('stufeSelect').addEventListener('change',(e)=>{
+  state.stufe=e.target.value;
+});
+document.getElementById('btnWeiter').addEventListener('click',naechsteRunde);
+document.getElementById('btnReset').addEventListener('click',()=>{
+  if(confirm('Punkte und Bestwert zur\u00fccksetzen?')) neueSession();
+});
+document.getElementById('btnHelp').addEventListener('click',()=>document.getElementById('dlgHelp').classList.add('active'));
+document.getElementById('btnHelpClose').addEventListener('click',()=>document.getElementById('dlgHelp').classList.remove('active'));
+
+/* ===== INIT ===== */
+neueSession();
+</script>
+</body>
+</html>
